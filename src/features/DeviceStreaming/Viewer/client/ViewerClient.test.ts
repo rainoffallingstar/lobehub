@@ -140,7 +140,9 @@ describe('ViewerClient source selection', () => {
       type: 'selected',
       width: 3840,
     });
-    expect(keyframes()).toBe(before + 1);
+    // The request is a second port hop (host -> client -> host), so one tick after posting is
+    // not always enough for it to arrive.
+    await vi.waitFor(() => expect(keyframes()).toBe(before + 1));
     await fromHost({
       codec: 'hevc',
       height: 1080,
@@ -148,6 +150,13 @@ describe('ViewerClient source selection', () => {
       type: 'selected',
       width: 1920,
     });
+    // A port delivers in order: once a message the client sends afterwards has arrived, a keyframe
+    // request for the same source would have arrived before it.
+    await vi.waitFor(() => expect(sourceSizes).toHaveLength(2));
+    client.listWindows();
+    await vi.waitFor(() =>
+      expect(sent.some((message) => message.type === 'list-windows')).toBe(true),
+    );
     expect(keyframes()).toBe(before + 1);
   });
 
